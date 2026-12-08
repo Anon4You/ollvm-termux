@@ -1,25 +1,21 @@
 # ============================================================================
-# xollvm — Obfuscator pass, built two ways from one source, with NO edits to
-# any LLVM file:
+# ollvm-termux — LLVM 21 obfuscator pass, built two ways from one source, with
+# NO edits to any LLVM file:
 #
 #   * Loadable plugin (standalone, configured against an installed/exported
 #     LLVM): builds Obfuscator.so, loaded via clang -fpass-plugin= /
-#     opt -load-pass-plugin=. Linux/macOS only.
+#     opt -load-pass-plugin=.
 #
 #   * Static in-tree extension (configured as part of an LLVM build via
 #     -DLLVM_EXTERNAL_PROJECTS=Obfuscator
 #     -DLLVM_EXTERNAL_OBFUSCATOR_SOURCE_DIR=<this dir>
 #     -DLLVM_OBFUSCATOR_LINK_INTO_TOOLS=ON): compiled straight into clang/opt.
-#     Works on Windows too. Registration flows through
-#     getObfuscatorPluginInfo() via LLVM's generated HANDLE_EXTENSION.
-#
-# Both modes use add_llvm_pass_plugin(); LLVM decides module-vs-object from
-# LLVM_OBFUSCATOR_LINK_INTO_TOOLS. There is no in-tree component library and no
-# PassRegistry.def / PassBuilder.cpp glue anymore.
+#     Registration flows through getObfuscatorPluginInfo() via LLVM's generated
+#     HANDLE_EXTENSION. This is how the Termux bionic toolchain is built
+#     (see .github/workflows/release.yml).
 # ============================================================================
 
 cmake_minimum_required(VERSION 3.20)
-
 
 # ---------------------------------------------------------------------------
 # Build-mode detection
@@ -29,7 +25,7 @@ cmake_minimum_required(VERSION 3.20)
 #   Standalone    : configure on our own against an installed/exported LLVM.
 # ---------------------------------------------------------------------------
 if(NOT DEFINED LLVM_MAIN_SRC_DIR)
-  project(xollvm C CXX)
+  project(ollvm-termux C CXX)
   find_package(LLVM REQUIRED CONFIG)
   list(APPEND CMAKE_MODULE_PATH "${LLVM_CMAKE_DIR}")
   include(AddLLVM)

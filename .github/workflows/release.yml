@@ -1,87 +1,153 @@
-name: Release (manual)
+name: Build LLVM (Bionic)
 
-# Manual only. On launch, builds every artifact for BOTH supported stock-LLVM
-# majors (22 and 23) and attaches them to a single DRAFT release:
-#   * build22 / build23 — reusable build.yml, once per LLVM major. Each produces
-#                         the full toolchain (Linux + Windows) and the loadable
-#                         plugins (Linux .so + macOS arm64 .dylib) for that major.
-#   * release           — gathers all artifacts from both build passes and drafts
-#                         one release for manual review.
-# All jobs share a single workflow run, so the release job downloads the build
-# artifacts directly (no cross-run hand-off).
+run-name: Build ollvm-termux for r${{ inputs.version }}${{ inputs.revision }}
+
 on:
   workflow_dispatch:
     inputs:
-      tag:
-        description: 'Release tag (e.g. v0.1.0)'
+      version:
+        description: "NDK release version (r30 = LLVM 21)"
+        default: "30"
         required: true
-      llvm22_ref:
-        description: 'Stock LLVM 22 branch or tag to build against'
-        required: true
-        default: 'release/22.x'
-      llvm23_ref:
-        description: 'Stock LLVM 23 branch or tag to build against'
-        required: true
-        default: 'release/23.x'
+        type: string
+      revision:
+        description: "NDK release revision"
+        required: false
+        type: string
+      pgo:
+        description: "Use a published PGO profile"
+        default: false
+        required: false
+        type: boolean
+      mlgo:
+        description: "Embed the arm64 MLGO models"
+        default: false
+        required: false
+        type: boolean
+      lto:
+        description: "Use ThinLTO"
+        default: true
+        required: false
+        type: boolean
+
+permissions:
+  contents: write
+  packages: read
+
+concurrency:
+  group: release-r${{ inputs.version }}
+  cancel-in-progress: false
+
+env:
+  # Pinned to the commit the ghcr.io/homuhomu833/llvm-builder:latest image was
+  # built from, so scripts and image stay in sync.
+  LLVM_CUSTOM_REPO: HomuHomu833/llvm-custom
+  LLVM_CUSTOM_REF: 08c8e5af4e47fad4719d8bed2164d5e0d9d5b74b
+  # Pinned amd64 manifest of the :latest image (built from the commit above).
+  LLVM_BUILDER_IMAGE: ghcr.io/homuhomu833/llvm-builder@sha256:b42a84ad07993256ff4bf9f07d27b56355548bf5ea2ec54e420892a4fc336d0e
+  ANDROID_API: "24"
 
 jobs:
-  build22:
-    uses: ./.github/workflows/build.yml
-    with:
-      llvm_major: '22'
-      llvm_ref: ${{ inputs.llvm22_ref }}
-
-  build23:
-    uses: ./.github/workflows/build.yml
-    with:
-      llvm_major: '23'
-      llvm_ref: ${{ inputs.llvm23_ref }}
-
-  # ==========================================================================
-  # Draft release with all artifacts from both LLVM builds (manual review).
-  # ==========================================================================
-  release:
-    name: Draft release
-    needs: [build22, build23]
+  build:
+    name: bionic ${{ matrix.target }}
     runs-on: ubuntu-24.04
-    permissions:
-      contents: write
+    timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      matrix:
+        target:
+          - aarch64-linux-android
+          - x86_64-linux-android
     steps:
-      - uses: actions/download-artifact@v4
+      - name: Maximize build space
+        uses: easimon/maximize-build-space@v10
         with:
-          path: artifacts
-          merge-multiple: true
+          root-reserve-mb: 5120
+          swap-size-mb: 16384
+          remove-dotnet: true
+          remove-android: true
+          remove-haskell: true
+          remove-codeql: true
+          remove-docker-images: true
+          build-mount-path: /mnt
 
-      - name: List artifacts
-        run: ls -lh artifacts/
+      - name: Move Docker to /mnt
+        run: |
+          sudo systemctl stop docker.socket docker.service
+          sudo mkdir -p /mnt/docker
+          sudo rsync -aqP /var/lib/docker/ /mnt/docker/
+          sudo rm -rf /var/lib/docker
+          sudo ln -s /mnt/docker /var/lib/docker
+          sudo systemctl start docker
 
-      - name: Create DRAFT release
-        uses: softprops/action-gh-release@v2
+      - name: Prepare /mnt/build
+        run: |
+          sudo mkdir -p /mnt/build
+          sudo chown "$(id -u):$(id -g)" /mnt/build
+          rmdir "$GITHUB_WORKSPACE"
+          ln -s /mnt/build "$GITHUB_WORKSPACE"
+
+      - uses: actions/checkout@v5
+
+      - name: Fetch pinned llvm-custom
+        run: |
+          git init -q /mnt/build/llvm-custom
+          git -C /mnt/build/llvm-custom remote add origin \
+            "https://github.com/${LLVM_CUSTOM_REPO}.git"
+          git -C /mnt/build/llvm-custom fetch -q --depth 1 origin "${LLVM_CUSTOM_REF}"
+          git -C /mnt/build/llvm-custom checkout -q FETCH_HEAD
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v4.2.0
         with:
-          tag_name: ${{ inputs.tag }}
-          files: artifacts/*
-          draft: true
-          prerelease: ${{ contains(inputs.tag, '-rc') || contains(inputs.tag, '-beta') }}
-          body: |
-            ## xollvm — ${{ inputs.tag }}
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
 
-            Built against stock LLVM `${{ inputs.llvm22_ref }}` (LLVM 22) and
-            `${{ inputs.llvm23_ref }}` (LLVM 23). Pick the artifact matching the
-            LLVM version you deploy against.
-
-            ### Artifacts
-            | File | What | OS | LLVM |
-            |---|---|---|---|
-            | `xollvm-linux-llvm22-Release.tar.zst` | clang/opt with obfuscator built in | Linux x86_64 | 22 |
-            | `xollvm-windows-llvm22-Release.7z` | clang/opt with obfuscator built in | Windows x64 | 22 |
-            | `xollvm-linux-llvm23-Release.tar.zst` | clang/opt with obfuscator built in | Linux x86_64 | 23 |
-            | `xollvm-windows-llvm23-Release.7z` | clang/opt with obfuscator built in | Windows x64 | 23 |
-            | `Obfuscator-linux-x64-llvm22.so` | loadable `-fpass-plugin` | Linux x86_64 | 22 |
-            | `Obfuscator-linux-x64-llvm23.so` | loadable `-fpass-plugin` | Linux x86_64 | 23 |
-            | `Obfuscator-macos-arm64-llvm22.dylib` | loadable `-fpass-plugin` | macOS arm64 | 22 |
-            | `Obfuscator-macos-arm64-llvm23.dylib` | loadable `-fpass-plugin` | macOS arm64 | 23 |
-
-            ### Cross-compilation backends
-            `-DLLVM_TARGETS_TO_BUILD="X86;AArch64;ARM;RISCV"` — X86, AArch64, ARM, RISC-V.
+      - name: Build LLVM 21 with Obfuscator
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TARGET: ${{ matrix.target }}
+        run: |
+          # Everything in /work besides llvm-custom is this repo, mounted at the
+          # checkout root; LLVM picks the passes up as an external project.
+          EXTRA_CMAKE_FLAGS="-DLLVM_EXTERNAL_PROJECTS=Obfuscator"
+          EXTRA_CMAKE_FLAGS+=" -DLLVM_EXTERNAL_OBFUSCATOR_SOURCE_DIR=/work"
+          EXTRA_CMAKE_FLAGS+=" -DLLVM_OBFUSCATOR_LINK_INTO_TOOLS=ON"
+          EXTRA_CMAKE_FLAGS+=" -DAES_STUB_TARGET=${TARGET}${ANDROID_API}"
+          docker run --rm \
+            -v "/mnt/build:/work" -w /work/llvm-custom --user "$(id -u):$(id -g)" \
+            -e HOME=/work \
+            -e PLATFORM=bionic \
+            -e TARGET="${TARGET}" \
+            -e NDK_VERSION='${{ inputs.version }}' \
+            -e NDK_REVISION='${{ inputs.revision }}' \
+            -e PROJECTS=clang \
+            -e ROOTDIR=/work \
+            -e LLVM_BUILD_ID="${GITHUB_RUN_ID}" \
+            -e ENABLE_PGO='${{ inputs.pgo && 1 || 0 }}' \
+            -e ENABLE_MLGO='${{ inputs.mlgo && 1 || 0 }}' \
+            -e LLVM_LTO='${{ inputs.lto && 'Thin' || 'OFF' }}' \
+            -e EXTRA_CMAKE_FLAGS="${EXTRA_CMAKE_FLAGS}" \
+            -e CLANG_REPOSITORY_STRING="https://github.com/${GITHUB_REPOSITORY} ${GITHUB_SHA}" \
+            -e PACKAGE_BUGREPORT="https://github.com/${GITHUB_REPOSITORY}/issues/" \
+            "${LLVM_BUILDER_IMAGE}" \
+            bash -c 'scripts/fetch-source.sh && scripts/build.sh'
+
+      - name: Package
+        run: |
+          set -euo pipefail
+          tarball="ollvm-termux-r${{ inputs.version }}${{ inputs.revision }}-${{ matrix.target }}"
+          cd /mnt/build
+          mv "llvm-${{ matrix.target }}" "$tarball"
+          tar -c "$tarball" | xz -T0 -v > "/mnt/$tarball.tar.xz"
+          echo "tarball=$tarball" >> "$GITHUB_ENV"
+
+      - name: Release
+        uses: ncipollo/release-action@v1.21.0
+        with:
+          name: "r${{ inputs.version }}${{ inputs.revision }}"
+          tag: "llvm-r${{ inputs.version }}"
+          artifacts: /mnt/${{ env.tarball }}.tar.xz
+          allowUpdates: true
+          replacesArtifacts: true
+          body: ''
