@@ -62,16 +62,8 @@ configuration reference, interaction with other passes, debugging, and known lim
 
 ## Conceptual overview
 
-<p align="center">
-  <img src="img/vm_overview.svg" alt="VM compilation pipeline: BytecodeEmitter to VMImpl to __vm_engine" width="720">
-</p>
-
 Inside `__vm_engine`, control never leaves a single **fetch → decode → execute → dispatch**
 loop until an `OP_RET_*` opcode returns the result to the caller:
-
-<p align="center">
-  <img src="img/vm_dispatch_loop.svg" alt="VM fetch-decode-execute dispatch loop" width="820">
-</p>
 
 The result: a reverse engineer sees only the interpreter loop and an opaque byte array.
 Recovering the original logic requires understanding the ISA, the opcode permutation map,
@@ -80,10 +72,6 @@ the layer-2 decryption key, and (when hardened) the anti-debug and register-encr
 At the CFG level the effect is total: the original control-flow graph disappears entirely,
 replaced by a single thin wrapper block that hands off to the shared `__vm_engine` bytecode
 interpreter (rendered from the obfuscator's own CFG report):
-
-<p align="center">
-  <img src="img/cfg_pair_vm.svg" alt="obf_target CFG before and after virtualisation — 18 blocks collapse into one wrapper" width="560">
-</p>
 
 ---
 
@@ -508,10 +496,6 @@ and branch to the correct handler in `__vm_engine`.
 
 Five independent layers stack on top of the base bytecode interpreter. Each is controlled by
 its own knob and adds runtime cost independently:
-
-<p align="center">
-  <img src="img/vm_hardening_layers.svg" alt="VM hardening layers stacked around the bytecode interpreter core" width="820">
-</p>
 
 ### Layer 1 — Register-index XOR (`obfRegIdx`)
 

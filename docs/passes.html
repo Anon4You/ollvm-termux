@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pass reference — ollvm-termux</title>
+  <meta name="description" content="Function and module obfuscation passes in ollvm-termux, with canonical IDs, aliases, and conflicts.">
+
+  <link rel="canonical" href="https://anon4you.github.io/ollvm-termux/passes.html">
+  <meta name="theme-color" content="#f6f8fa">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="Pass reference — ollvm-termux">
+  <meta property="og:description" content="Function and module obfuscation passes in ollvm-termux, with canonical IDs, aliases, and conflicts.">
+  <meta property="og:url" content="https://anon4you.github.io/ollvm-termux/passes.html">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="./">
+        <span class="brand-mark">ot</span>
+        <span class="brand-name">ollvm-termux</span>
+      </a>
+      <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav">
+        <span aria-hidden="true"></span> menu
+      </button>
+      <nav class="site-nav" id="site-nav" aria-label="Primary">
+        <a href="./">Overview</a>
+        <a href="installation.html">Install</a>
+        <a href="usage.html">Usage</a>
+        <a href="passes.html" class="active" aria-current="page">Passes</a>
+        <a href="build.html">Build</a>
+        <a class="gh" href="https://github.com/Anon4You/ollvm-termux">GitHub ↗</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main" class="wrap docs-shell">
+    <aside class="sidebar">
+      <p class="sidebar-title">Documentation</p>
+      <nav aria-label="Documentation">
+        <a href="./">Overview</a>
+        <a href="installation.html">Installation</a>
+        <a href="usage.html">Usage</a>
+        <a href="passes.html" class="active" aria-current="page">Passes</a>
+        <a href="build.html">Build</a>
+      </nav>
+      <p class="sidebar-title">Reference</p>
+      <nav aria-label="Reference">
+        <a href="https://github.com/Anon4You/ollvm-termux/blob/main/docs/USER.md">User guide</a>
+        <a href="https://github.com/Anon4You/ollvm-termux/blob/main/docs/VM.md">VM guide</a>
+        <a href="https://github.com/Anon4You/ollvm-termux/blob/main/docs/FMERGE.md">fmerge guide</a>
+      </nav>
+    </aside>
+
+    <article class="content">
+<p class="crumb">Docs / Passes</p>
+<h1>Pass reference</h1>
+<p class="lede">Passes are selected per function with <code>obf:</code> annotations. Canonical IDs are shown first; accepted aliases are case-insensitive.</p>
+
+<h2>Function passes</h2>
+<div class="table-wrap">
+  <table>
+    <thead><tr><th>Pass</th><th>Aliases</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td><code>constenc</code></td><td><code>cenc</code>, <code>numenc</code></td><td>Replaces integer and floating-point constants with runtime-opaque expressions.</td></tr>
+      <tr><td><code>mba</code></td><td>—</td><td>Rewrites integer expressions as mixed boolean-arithmetic equivalents.</td></tr>
+      <tr><td><code>substitution</code></td><td><code>sub</code></td><td>Replaces instructions with semantically equivalent idioms.</td></tr>
+      <tr><td><code>sdiff</code></td><td>—</td><td>Semantic diffusion: volatile-slot masking that resists local simplification.</td></tr>
+      <tr><td><code>vcall</code></td><td>—</td><td>Virtualises direct calls through synthetic vtables.</td></tr>
+      <tr><td><code>split</code></td><td>—</td><td>Splits basic blocks to grow and complicate the control-flow graph.</td></tr>
+      <tr><td><code>bcf</code></td><td>—</td><td>Bogus control flow: opaque predicates and fake edges.</td></tr>
+      <tr><td><code>flattening</code></td><td><code>fla</code></td><td>Replaces structured control flow with a dispatcher loop.</td></tr>
+      <tr><td><code>shield</code></td><td><code>antiopt</code>, <code>anti-opt</code></td><td>Post-hardening with volatile barriers and opaque identities.</td></tr>
+      <tr><td><code>adec</code></td><td><code>anti-decompiler</code>, <code>antidecompiler</code></td><td>Anti-decompiler techniques: indirectbr trampolines, asm junk, pointer aliasing.</td></tr>
+      <tr><td><code>vm</code></td><td><code>virtualize</code>, <code>virt</code></td><td>Compiles the function body into a private bytecode and embeds an interpreter.</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<h2>Module-only passes</h2>
+<div class="table-wrap">
+  <table>
+    <thead><tr><th>Pass</th><th>Aliases</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td><code>fmerge</code></td><td><code>funcmerge</code>, <code>merge</code></td><td>Merges annotated functions into shared super-functions. Use <code>group=NAME</code> buckets or bare <code>fmerge</code> for auto-pooling.</td></tr>
+      <tr><td><code>strenc</code></td><td>—</td><td>Encrypts annotated string literals module-wide. Defaults to ChaCha20; AES-128-CTR and XOR are available.</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<h2>Ordering and conflicts</h2>
+<ul>
+  <li>The driver topologically sorts enabled passes, so annotation order does not matter.</li>
+  <li><strong><code>vm</code> and <code>flattening</code> conflict</strong> on the same function and are rejected together.</li>
+  <li><code>vm</code> runs after the other function passes when combined, virtualising the already-transformed IR.</li>
+  <li><code>fmerge</code> and <code>strenc</code> run as module work before the function pipeline.</li>
+</ul>
+
+<h2>Auto-linked runtime</h2>
+<p><code>strenc</code> and <code>vm</code> (with bytecode encryption) use a shared AES runtime, <code>__obf_aes_ctr_decrypt</code>. It is linked automatically; never add it to an annotation.</p>
+
+<h2>Tuning</h2>
+<p>Every pass accepts knobs such as <code>prob</code>, <code>maxSites</code>, and pass-specific budgets. The complete parameter tables, presets, and examples are in the <a href="https://github.com/Anon4You/ollvm-termux/blob/main/docs/USER.md">user guide</a>; VM-specific options are in the <a href="https://github.com/Anon4You/ollvm-termux/blob/main/docs/VM.md">VM guide</a>.</p>
+
+      <div class="page-nav">
+        <a href="usage.html">← Usage</a>
+        <a class="next" href="build.html">Build →</a>
+      </div>
+    </article>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <div class="footer-grid">
+        <div class="footer-brand">
+          <a class="brand" href="./">
+            <span class="brand-mark">ot</span>
+            <span class="brand-name">ollvm-termux</span>
+          </a>
+          <p>Annotation-driven LLVM 21 obfuscator for Termux bionic, built into clang.</p>
+        </div>
+        <div class="footer-links">
+          <div>
+            <h4>Docs</h4>
+            <a href="installation.html">Installation</a>
+            <a href="usage.html">Usage</a>
+            <a href="passes.html">Passes</a>
+            <a href="build.html">Build</a>
+          </div>
+          <div>
+            <h4>Project</h4>
+            <a href="https://github.com/Anon4You/ollvm-termux">GitHub</a>
+            <a href="https://github.com/Anon4You/ollvm-termux/releases">Releases</a>
+            <a href="https://github.com/Anon4You/ollvm-termux/issues">Issues</a>
+            <a href="https://github.com/Anon4You/ollvm-termux/blob/main/LICENSE">License</a>
+          </div>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <span>© <span id="year">2026</span> Anon4You · Apache-2.0 WITH LLVM-exception</span>
+        <span>Passes from xollvm · bionic builds by llvm-custom</span>
+      </div>
+    </div>
+  </footer>
+
+  <script src="assets/app.js"></script>
+</body>
+</html>

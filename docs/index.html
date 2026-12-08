@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ollvm-termux — LLVM 21 obfuscator for Termux</title>
+  <meta name="description" content="Annotation-driven LLVM 21 obfuscator compiled into clang for Termux bionic on aarch64 and x86_64.">
+
+  <link rel="canonical" href="https://anon4you.github.io/ollvm-termux/">
+  <meta name="theme-color" content="#f6f8fa">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="ollvm-termux — LLVM 21 obfuscator for Termux">
+  <meta property="og:description" content="Annotation-driven LLVM 21 obfuscator compiled into clang for Termux bionic on aarch64 and x86_64.">
+  <meta property="og:url" content="https://anon4you.github.io/ollvm-termux/">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="./">
+        <span class="brand-mark">ot</span>
+        <span class="brand-name">ollvm-termux</span>
+      </a>
+      <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav">
+        <span aria-hidden="true"></span> menu
+      </button>
+      <nav class="site-nav" id="site-nav" aria-label="Primary">
+        <a href="./" class="active" aria-current="page">Overview</a>
+        <a href="installation.html">Install</a>
+        <a href="usage.html">Usage</a>
+        <a href="passes.html">Passes</a>
+        <a href="build.html">Build</a>
+        <a class="gh" href="https://github.com/Anon4You/ollvm-termux">GitHub ↗</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main" class="wrap docs-shell">
+    <aside class="sidebar">
+      <p class="sidebar-title">Documentation</p>
+      <nav aria-label="Documentation">
+        <a href="./" class="active" aria-current="page">Overview</a>
+        <a href="installation.html">Installation</a>
+        <a href="usage.html">Usage</a>
+        <a href="passes.html">Passes</a>
+        <a href="build.html">Build</a>
+      </nav>
+      <p class="sidebar-title">Reference</p>
+      <nav aria-label="Reference">
+        <a href="https://github.com/Anon4You/ollvm-termux/blob/main/docs/USER.md">User guide</a>
+        <a href="https://github.com/Anon4You/ollvm-termux/blob/main/docs/VM.md">VM guide</a>
+        <a href="https://github.com/Anon4You/ollvm-termux/blob/main/docs/BUILD.md">Build reference</a>
+      </nav>
+    </aside>
+
+    <article class="content">
+<p class="crumb">Docs / Overview</p>
+<h1>ollvm-termux</h1>
+<p class="lede">Annotation-driven LLVM 21 obfuscator compiled into clang for Termux bionic on aarch64 and x86_64.</p>
+
+<h2>About</h2>
+<p><strong>ollvm-termux</strong> builds the <a href="https://github.com/und3ath/xollvm">xollvm</a> obfuscation passes statically into LLVM 21 clang. Releases are full bionic clang toolchains produced with the <a href="https://github.com/HomuHomu833/llvm-custom">llvm-custom</a> build recipes against NDK r30 sources.</p>
+<p>No LLVM source file is patched. The passes are injected as an external LLVM project (<code>LLVM_EXTERNAL_PROJECTS</code> + <code>LINK_INTO_TOOLS</code>), so the toolchain stays close to stock LLVM 21.</p>
+
+<h2>At a glance</h2>
+<div class="table-wrap">
+  <table>
+    <thead><tr><th>Item</th><th>Value</th></tr></thead>
+    <tbody>
+      <tr><td>Platform</td><td>Termux bionic, <code>aarch64</code> and <code>x86_64</code></td></tr>
+      <tr><td>LLVM</td><td>21.x (NDK r30 sources)</td></tr>
+      <tr><td>Integration</td><td>Static extension linked into <code>clang</code></td></tr>
+      <tr><td>Release tag</td><td><code>llvm-r30</code></td></tr>
+      <tr><td>Passes</td><td>11 function passes + 2 module passes</td></tr>
+      <tr><td>License</td><td>Apache-2.0 WITH LLVM-exception</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<h2>Quick example</h2>
+<pre><code>#define OBF(spec) __attribute__((annotate("obf: " spec)))
+
+OBF("mba(prob=70), bcf(prob=30), split(num=6)")
+int secret(int x) {
+    int a = x * 3 + 7;
+    for (int i = 0; i &lt; x; i++) a += (i ^ a);
+    return a;
+}</code></pre>
+<pre><code>aarch64-linux-android24-clang -O2 -mllvm -enable-obfuscation -c ann.c</code></pre>
+<p>Only annotated functions are transformed. Without <code>-mllvm -enable-obfuscation</code>, the pipeline is untouched.</p>
+
+<h2>Documentation</h2>
+<ul>
+  <li><a href="installation.html">Installation</a> — download a release, drop it into your NDK, or use it standalone on Termux.</li>
+  <li><a href="usage.html">Usage</a> — annotation grammar, compile flags, seeds, and recommended bundles.</li>
+  <li><a href="passes.html">Passes</a> — every function and module pass with IDs and aliases.</li>
+  <li><a href="build.html">Build</a> — release workflow, source builds, and local reproduction.</li>
+</ul>
+
+<h2>Scope</h2>
+<div class="callout">
+  <span class="label">Authorised use</span>
+  <p>Use obfuscation on code you own or are authorised to protect and distribute. The passes are defensive tooling; do not use them to conceal malware.</p>
+</div>
+
+      <div class="page-nav">
+        <span></span>
+        <a class="next" href="installation.html">Installation →</a>
+      </div>
+    </article>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <div class="footer-grid">
+        <div class="footer-brand">
+          <a class="brand" href="./">
+            <span class="brand-mark">ot</span>
+            <span class="brand-name">ollvm-termux</span>
+          </a>
+          <p>Annotation-driven LLVM 21 obfuscator for Termux bionic, built into clang.</p>
+        </div>
+        <div class="footer-links">
+          <div>
+            <h4>Docs</h4>
+            <a href="installation.html">Installation</a>
+            <a href="usage.html">Usage</a>
+            <a href="passes.html">Passes</a>
+            <a href="build.html">Build</a>
+          </div>
+          <div>
+            <h4>Project</h4>
+            <a href="https://github.com/Anon4You/ollvm-termux">GitHub</a>
+            <a href="https://github.com/Anon4You/ollvm-termux/releases">Releases</a>
+            <a href="https://github.com/Anon4You/ollvm-termux/issues">Issues</a>
+            <a href="https://github.com/Anon4You/ollvm-termux/blob/main/LICENSE">License</a>
+          </div>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <span>© <span id="year">2026</span> Anon4You · Apache-2.0 WITH LLVM-exception</span>
+        <span>Passes from xollvm · bionic builds by llvm-custom</span>
+      </div>
+    </div>
+  </footer>
+
+  <script src="assets/app.js"></script>
+</body>
+</html>

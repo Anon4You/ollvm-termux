@@ -351,15 +351,6 @@ python -m http.server 8000 --directory obf_report
 
 All parameters are optional; unspecified parameters use their defaults.
 
-The structural passes below are illustrated on a single 18-block sample function
-(`obf_target`), rendered straight from the obfuscator's own CFG report
-([`utils/cfg_svg.py`](../utils/cfg_svg.py)). Each *after* graph accents the blocks the
-pass **injected** (cyan) versus the original blocks (indigo). This is the shared baseline:
-
-<p align="center">
-  <img src="img/cfg_before.svg" alt="Baseline CFG of obf_target — 18 blocks" width="360">
-</p>
-
 ---
 
 ### constenc
@@ -431,12 +422,6 @@ Example:
 ```c
 __attribute__((annotate("obf: mba(prob=70,maxDepth=3,maxSites=80)")))
 ```
-
-Before:
-![No transform](img/hexray_no_transform.png)
-
-After:
-![MBA under HexRays](img/mba.png)
 
 #### Presets
 
@@ -550,10 +535,6 @@ Example:
 __attribute__((annotate("obf: split(num=6)")))
 ```
 
-<p align="center">
-  <img src="img/cfg_split.svg" alt="obf_target CFG after basic-block split — 18 to 54 blocks" width="300">
-</p>
-
 ---
 
 ### sdiff
@@ -592,10 +573,6 @@ Example:
 __attribute__((annotate("obf: bcf(prob=40,loop=1,maxBlocks=4000)")))
 ```
 
-<p align="center">
-  <img src="img/cfg_bcf.svg" alt="obf_target CFG after bogus control flow — 18 to 86 blocks, 135 opaque predicates" width="320">
-</p>
-
 ---
 
 ### flattening
@@ -626,10 +603,6 @@ Example:
 ```c
 __attribute__((annotate("obf: flattening(minBlocks=3,maxBlocks=160,fakeTransitions=1,fakeCases=2)")))
 ```
-
-<p align="center">
-  <img src="img/cfg_pair_flattening.svg" alt="obf_target CFG before and after flattening — structured control flow replaced by one dispatcher" width="560">
-</p>
 
 ---
 
@@ -679,10 +652,6 @@ Example:
 ```c
 __attribute__((annotate("obf: adec(prob=70,strength=2,maxSites=25,asm=0)")))
 ```
-
-<p align="center">
-  <img src="img/cfg_adec.svg" alt="obf_target CFG after anti-decompiler hardening — 18 to 48 blocks with indirectbr trampolines" width="300">
-</p>
 
 ---
 
@@ -811,10 +780,6 @@ Start small and scale up: verify correctness at each step before adding more pas
 ### Pipeline execution order
 
 The driver enforces the following partial order (earlier = runs first):
-
-<p align="center">
-  <img src="img/pipeline_order.svg" alt="Pipeline execution order with the flattening/vm conflict" width="820">
-</p>
 
 `vm` runs after all other function passes if combined with them. Because `vm` virtualises the
 entire function, pre-passes that transform the IR before it (mba, bcf, etc.) make the resulting

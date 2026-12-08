@@ -20,6 +20,8 @@ recipes against the NDK r30 (LLVM 21) sources. No LLVM source file is patched:
 the passes are injected as an external LLVM project
 (`LLVM_EXTERNAL_PROJECTS=Obfuscator` + `LINK_INTO_TOOLS=ON`).
 
+Documentation: <https://anon4you.github.io/ollvm-termux/>
+
 | Termux arch | Target triple | Release artifact |
 |---|---|---|
 | `aarch64` | `aarch64-linux-android` | `ollvm-termux-r30-aarch64-linux-android.tar.xz` |
@@ -89,12 +91,15 @@ int secret(int x) {
 ```
 
 Obfuscation runs during a normal clang compile when `-enable-obfuscation` is
-set. It stays annotation-gated; add `-obf-all` to apply the global
-specification to every defined function.
+set. It stays annotation-gated; pass a spec to `-obf-all` to apply it to
+every defined function instead:
 
 ```bash
 # Drop-in NDK install:
 aarch64-linux-android24-clang -O2 -mllvm -enable-obfuscation -c ann.c
+# Same, ignoring annotations:
+aarch64-linux-android24-clang -O2 -mllvm -enable-obfuscation \
+    -mllvm -obf-all="mba(prob=50), bcf(prob=30)" -c ann.c
 # Standalone install:
 clang --target=aarch64-linux-android24 --sysroot="$PREFIX" \
       -O2 -mllvm -enable-obfuscation -c ann.c
@@ -121,8 +126,8 @@ No annotations? Nothing changes — without the flag the pipeline is untouched.
 Module-only passes: `fmerge` (function merging) and `strenc` (string
 encryption). `vm` conflicts with `flattening`; use one per function.
 
-Full pass/config reference: [`docs/USER.md`](docs/USER.md) and
-[`docs/VM.md`](docs/VM.md).
+Pass and config reference: [docs site](https://anon4you.github.io/ollvm-termux/passes.html),
+[`docs/USER.md`](docs/USER.md) and [`docs/VM.md`](docs/VM.md).
 
 ## Build
 

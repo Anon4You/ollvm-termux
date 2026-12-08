@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Build and releases — ollvm-termux</title>
+  <meta name="description" content="How ollvm-termux bionic releases are built with llvm-custom, and how to build the passes into your own LLVM 21.">
+
+  <link rel="canonical" href="https://anon4you.github.io/ollvm-termux/build.html">
+  <meta name="theme-color" content="#f6f8fa">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="Build and releases — ollvm-termux">
+  <meta property="og:description" content="How ollvm-termux bionic releases are built with llvm-custom, and how to build the passes into your own LLVM 21.">
+  <meta property="og:url" content="https://anon4you.github.io/ollvm-termux/build.html">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="./">
+        <span class="brand-mark">ot</span>
+        <span class="brand-name">ollvm-termux</span>
+      </a>
+      <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav">
+        <span aria-hidden="true"></span> menu
+      </button>
+      <nav class="site-nav" id="site-nav" aria-label="Primary">
+        <a href="./">Overview</a>
+        <a href="installation.html">Install</a>
+        <a href="usage.html">Usage</a>
+        <a href="passes.html">Passes</a>
+        <a href="build.html" class="active" aria-current="page">Build</a>
+        <a class="gh" href="https://github.com/Anon4You/ollvm-termux">GitHub ↗</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main" class="wrap docs-shell">
+    <aside class="sidebar">
+      <p class="sidebar-title">Documentation</p>
+      <nav aria-label="Documentation">
+        <a href="./">Overview</a>
+        <a href="installation.html">Installation</a>
+        <a href="usage.html">Usage</a>
+        <a href="passes.html">Passes</a>
+        <a href="build.html" class="active" aria-current="page">Build</a>
+      </nav>
+      <p class="sidebar-title">Reference</p>
+      <nav aria-label="Reference">
+        <a href="https://github.com/Anon4You/ollvm-termux/blob/main/docs/BUILD.md">Build reference</a>
+        <a href="https://github.com/Anon4You/ollvm-termux/actions/workflows/release.yml">Release workflow</a>
+        <a href="https://github.com/HomuHomu833/llvm-custom">llvm-custom</a>
+      </nav>
+    </aside>
+
+    <article class="content">
+<p class="crumb">Docs / Build</p>
+<h1>Build and releases</h1>
+<p class="lede">Releases are bionic clang toolchains built from the pinned llvm-custom recipes. The obfuscator is injected as an LLVM external project, so no LLVM source file is patched.</p>
+
+<h2>Release workflow</h2>
+<p><a href="https://github.com/Anon4You/ollvm-termux/blob/main/.github/workflows/release.yml">.github/workflows/release.yml</a> is manual (<code>workflow_dispatch</code>) and mirrors llvm-custom's bionic workflow:</p>
+<div class="table-wrap">
+  <table>
+    <thead><tr><th>Input</th><th>Default</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td><code>version</code></td><td><code>30</code></td><td>NDK/LLVM release to build (r30 = LLVM 21).</td></tr>
+      <tr><td><code>revision</code></td><td>empty</td><td>Optional NDK revision suffix.</td></tr>
+      <tr><td><code>pgo</code></td><td>off</td><td>Use a published PGO profile, if one exists.</td></tr>
+      <tr><td><code>mlgo</code></td><td>off</td><td>Embed the arm64 MLGO models.</td></tr>
+      <tr><td><code>lto</code></td><td>on</td><td>Build with ThinLTO.</td></tr>
+    </tbody>
+  </table>
+</div>
+<p>Each matrix job builds one target in the pinned llvm-custom Docker image:</p>
+<ul>
+  <li><code>aarch64-linux-android</code></li>
+  <li><code>x86_64-linux-android</code></li>
+</ul>
+<p>Only <code>PROJECTS=clang</code> is built. The passes are registered with:</p>
+<pre><code>-DLLVM_EXTERNAL_PROJECTS=Obfuscator
+-DLLVM_EXTERNAL_OBFUSCATOR_SOURCE_DIR=/work
+-DLLVM_OBFUSCATOR_LINK_INTO_TOOLS=ON
+-DAES_STUB_TARGET=&lt;target&gt;&lt;api&gt;</code></pre>
+<p>The workflow packages <code>ollvm-termux-r&lt;version&gt;&lt;revision&gt;-&lt;target&gt;.tar.xz</code> and publishes it to release tag <code>llvm-r&lt;version&gt;</code> with <code>allowUpdates</code> and <code>replacesArtifacts</code>, matching llvm-custom's release style.</p>
+
+<h2>Build into your own LLVM 21</h2>
+<p>The same integration works with a stock LLVM 21 checkout. You need an external clang for the AES stub (the in-tree clang would create a dependency cycle):</p>
+<pre><code>git clone --depth 1 --branch release/21.x https://github.com/llvm/llvm-project
+git clone https://github.com/Anon4You/ollvm-termux
+
+cmake -S llvm-project/llvm -B build -G Ninja \
+  -DCMAKE_BUILD_TYPE=Release \
+  -DLLVM_ENABLE_PROJECTS="clang" \
+  -DLLVM_TARGETS_TO_BUILD="AArch64;X86" \
+  -DLLVM_ENABLE_RTTI=OFF -DLLVM_ENABLE_EH=OFF \
+  -DLLVM_EXTERNAL_PROJECTS=Obfuscator \
+  -DLLVM_EXTERNAL_OBFUSCATOR_SOURCE_DIR="$PWD/ollvm-termux" \
+  -DLLVM_OBFUSCATOR_LINK_INTO_TOOLS=ON \
+  -DLLVM_DISTRIBUTION_COMPONENTS="clang;clang-resource-headers;opt" \
+  -DCMAKE_INSTALL_PREFIX="$PWD/install"
+
+cmake --build build --target install-distribution</code></pre>
+<p>See <a href="https://github.com/Anon4You/ollvm-termux/blob/main/docs/BUILD.md">docs/BUILD.md</a> for the full prerequisites, Windows notes, standalone plugin build, and troubleshooting.</p>
+
+<h2>Local reproduction</h2>
+<p>CI builds inside Docker. The core command is equivalent to:</p>
+<pre><code>docker run --rm \
+  -v "$PWD:/work" -w /work/llvm-custom --user "$(id -u):$(id -g)" \
+  -e HOME=/work -e PLATFORM=bionic \
+  -e TARGET=aarch64-linux-android \
+  -e NDK_VERSION=30 -e PROJECTS=clang -e ROOTDIR=/work \
+  -e ENABLE_PGO=0 -e ENABLE_MLGO=0 -e LLVM_LTO=Thin \
+  -e EXTRA_CMAKE_FLAGS="-DLLVM_EXTERNAL_PROJECTS=Obfuscator \
+    -DLLVM_EXTERNAL_OBFUSCATOR_SOURCE_DIR=/work \
+    -DLLVM_OBFUSCATOR_LINK_INTO_TOOLS=ON \
+    -DAES_STUB_TARGET=aarch64-linux-android24" \
+  ghcr.io/homuhomu833/llvm-builder:latest \
+  bash -c 'scripts/fetch-source.sh && scripts/build.sh'</code></pre>
+<div class="callout">
+  <span class="label">Do not build on-device</span>
+  <p>Building LLVM needs several GB of RAM. Termux on Android will be killed by the OOM killer; use a CI runner or a Linux machine with Docker instead.</p>
+</div>
+
+<h2>Not shipped</h2>
+<p>The release is clang-only. <code>opt</code> is not built, matching the llvm-custom NDK toolchain. The passes run inside clang through the extension point.</p>
+
+<h2>Credits</h2>
+<ul>
+  <li>Obfuscation passes: <a href="https://github.com/und3ath/xollvm">xollvm</a> by und3ath.</li>
+  <li>Bionic build system, Docker image and release style: <a href="https://github.com/HomuHomu833/llvm-custom">llvm-custom</a> by HomuHomu833 (Homura).</li>
+  <li>Toolchain sources and sysroot: Android NDK r30 / LLVM 21, packaged for Termux.</li>
+</ul>
+
+      <div class="page-nav">
+        <a href="passes.html">← Passes</a>
+        <a class="next" href="./">Overview →</a>
+      </div>
+    </article>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <div class="footer-grid">
+        <div class="footer-brand">
+          <a class="brand" href="./">
+            <span class="brand-mark">ot</span>
+            <span class="brand-name">ollvm-termux</span>
+          </a>
+          <p>Annotation-driven LLVM 21 obfuscator for Termux bionic, built into clang.</p>
+        </div>
+        <div class="footer-links">
+          <div>
+            <h4>Docs</h4>
+            <a href="installation.html">Installation</a>
+            <a href="usage.html">Usage</a>
+            <a href="passes.html">Passes</a>
+            <a href="build.html">Build</a>
+          </div>
+          <div>
+            <h4>Project</h4>
+            <a href="https://github.com/Anon4You/ollvm-termux">GitHub</a>
+            <a href="https://github.com/Anon4You/ollvm-termux/releases">Releases</a>
+            <a href="https://github.com/Anon4You/ollvm-termux/issues">Issues</a>
+            <a href="https://github.com/Anon4You/ollvm-termux/blob/main/LICENSE">License</a>
+          </div>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <span>© <span id="year">2026</span> Anon4You · Apache-2.0 WITH LLVM-exception</span>
+        <span>Passes from xollvm · bionic builds by llvm-custom</span>
+      </div>
+    </div>
+  </footer>
+
+  <script src="assets/app.js"></script>
+</body>
+</html>

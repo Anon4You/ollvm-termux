@@ -57,10 +57,6 @@ maintaining and extending the in-tree LLVM obfuscation framework.
 
 ## High-level architecture
 
-<p align="center">
-  <img src="img/architecture.svg" alt="xollvm high-level architecture" width="860">
-</p>
-
 ### Pass registration
 
 xollvm is **fork-free** — it registers into stock LLVM entirely from cmake flags, with zero edits

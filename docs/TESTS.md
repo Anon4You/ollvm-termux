@@ -51,8 +51,6 @@ python llvm/utils/obfuscator/obf_runtime_tests.py \
   --inputs 24
 ```
 
-![Test bench summary results](img/runtime_tests.png)
-
 ### Useful flags
 
 | Flag | Description |
@@ -125,8 +123,6 @@ Behaviour:
 
 Per-target results appear in the JSON report under `tests[].cross`.
 
-![Cross-arch test results](img/cross_arch_tests.png)
-
 ---
 
 ## Report generation
@@ -156,9 +152,6 @@ obf_reports/
       obf_report.html
   index.html
 ```
-
-![Test report — summary](img/test_html_report1.png)
-![Test report — per-pass IR change](img/test_html_report2.png)
 
 ---
 

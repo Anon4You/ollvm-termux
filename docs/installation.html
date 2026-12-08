@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Installation — ollvm-termux</title>
+  <meta name="description" content="Download and install the ollvm-termux LLVM 21 clang toolchain on Termux, or drop it into a custom Android NDK.">
+
+  <link rel="canonical" href="https://anon4you.github.io/ollvm-termux/installation.html">
+  <meta name="theme-color" content="#f6f8fa">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="Installation — ollvm-termux">
+  <meta property="og:description" content="Download and install the ollvm-termux LLVM 21 clang toolchain on Termux, or drop it into a custom Android NDK.">
+  <meta property="og:url" content="https://anon4you.github.io/ollvm-termux/installation.html">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="./">
+        <span class="brand-mark">ot</span>
+        <span class="brand-name">ollvm-termux</span>
+      </a>
+      <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav">
+        <span aria-hidden="true"></span> menu
+      </button>
+      <nav class="site-nav" id="site-nav" aria-label="Primary">
+        <a href="./">Overview</a>
+        <a href="installation.html" class="active" aria-current="page">Install</a>
+        <a href="usage.html">Usage</a>
+        <a href="passes.html">Passes</a>
+        <a href="build.html">Build</a>
+        <a class="gh" href="https://github.com/Anon4You/ollvm-termux">GitHub ↗</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main" class="wrap docs-shell">
+    <aside class="sidebar">
+      <p class="sidebar-title">Documentation</p>
+      <nav aria-label="Documentation">
+        <a href="./">Overview</a>
+        <a href="installation.html" class="active" aria-current="page">Installation</a>
+        <a href="usage.html">Usage</a>
+        <a href="passes.html">Passes</a>
+        <a href="build.html">Build</a>
+      </nav>
+      <p class="sidebar-title">Reference</p>
+      <nav aria-label="Reference">
+        <a href="https://github.com/Anon4You/ollvm-termux/blob/main/docs/USER.md">User guide</a>
+        <a href="https://github.com/Anon4You/ollvm-termux/blob/main/docs/VM.md">VM guide</a>
+        <a href="https://github.com/Anon4You/ollvm-termux/blob/main/docs/BUILD.md">Build reference</a>
+      </nav>
+    </aside>
+
+    <article class="content">
+<p class="crumb">Docs / Installation</p>
+<h1>Installation</h1>
+<p class="lede">Each release is a complete LLVM 21 clang install tree with the obfuscator linked in. Use it as a drop-in replacement in your custom NDK, or run it standalone against the Termux sysroot.</p>
+
+<h2>Requirements</h2>
+<div class="table-wrap">
+  <table>
+    <thead><tr><th>Item</th><th>Requirement</th></tr></thead>
+    <tbody>
+      <tr><td>Host</td><td>Termux on Android, bionic</td></tr>
+      <tr><td>Architecture</td><td><code>aarch64</code> or <code>x86_64</code>; match the artifact to <code>uname -m</code></td></tr>
+      <tr><td>Android API</td><td>24 or newer</td></tr>
+      <tr><td>NDK (optional)</td><td>Custom NDK based on LLVM 21 (r30), e.g. <a href="https://github.com/HomuHomu833/android-ndk-custom">android-ndk-custom</a></td></tr>
+      <tr><td>Termux sysroot (standalone)</td><td><code>$PREFIX</code> from the Termux install</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<h2>Download</h2>
+<p>Releases are tagged <code>llvm-r30</code> and follow the llvm-custom asset naming scheme. Pick one target per architecture:</p>
+<ul>
+  <li><code>ollvm-termux-r30-aarch64-linux-android.tar.xz</code></li>
+  <li><code>ollvm-termux-r30-x86_64-linux-android.tar.xz</code></li>
+</ul>
+<pre><code>tag=llvm-r30
+asset=ollvm-termux-r30-aarch64-linux-android.tar.xz   # x86_64: ...-x86_64-linux-android.tar.xz
+curl -LO "https://github.com/Anon4You/ollvm-termux/releases/download/$tag/$asset"
+tar -xJf "$asset"</code></pre>
+<p>The archive expands to a directory of the same name, containing <code>bin/</code>, <code>lib/clang/21/</code> and the rest of the LLVM install. The binaries are statically linked against bionic.</p>
+
+<h2>Option A — drop into your custom NDK</h2>
+<p>The NDK's <code>clang</code>, <code>clang++</code> and target wrappers all resolve to <code>clang-21</code>. Replace that one binary and keep the stock one as a backup:</p>
+<pre><code>NDK_BIN="$PREFIX/opt/android-ndk/toolchains/llvm/prebuilt/linux-arm64/bin"
+cp "$NDK_BIN/clang-21" "$NDK_BIN/clang-21.stock"
+cp "ollvm-termux-r30-aarch64-linux-android/bin/clang" "$NDK_BIN/clang-21"</code></pre>
+<p>On x86_64 Termux use <code>prebuilt/linux-x86_64</code> and the <code>x86_64</code> artifact. The NDK's resource headers, sysroot, linker and target wrappers are reused, so existing build scripts keep working. Restore the original compiler with:</p>
+<pre><code>mv "$NDK_BIN/clang-21.stock" "$NDK_BIN/clang-21"</code></pre>
+
+<h2>Option B — use standalone</h2>
+<p>Put the unpacked tree's <code>bin</code> on <code>PATH</code> and pass the sysroot explicitly. The standalone tree has no NDK sysroot beside it.</p>
+<pre><code>export PATH="$PWD/ollvm-termux-r30-aarch64-linux-android/bin:$PATH"
+
+clang --target=aarch64-linux-android24 --sysroot="$PREFIX" \
+      -O2 -mllvm -enable-obfuscation -c ann.c</code></pre>
+<div class="callout">
+  <span class="label">Linking</span>
+  <p>The toolchain defaults to <code>lld</code>. Termux ships <code>ld.lld</code> in <code>$PREFIX/bin</code>; for NDK builds add the NDK's prebuilt <code>bin</code> to <code>PATH</code> after the ollvm-termux <code>bin</code>.</p>
+</div>
+
+<h2>Verify the install</h2>
+<pre><code>clang --version
+
+cat &gt; ann.c &lt;&lt;'EOF'
+#define OBF(spec) __attribute__((annotate("obf: " spec)))
+OBF("mba, bcf, split")
+int secret(int x){ int a=x*3+7; for(int i=0;i&lt;x;i++) a+=(i^a); return a; }
+EOF
+
+clang --target=aarch64-linux-android24 --sysroot="$PREFIX" \
+      -O2 -mllvm -enable-obfuscation -c ann.c -o ann.o</code></pre>
+<p>Compile the same file once without <code>-mllvm -enable-obfuscation</code> and compare the object sizes or disassembly. The annotated function should expand substantially; unannotated functions are left untouched.</p>
+
+<h2>Troubleshooting</h2>
+<div class="table-wrap">
+  <table>
+    <thead><tr><th>Symptom</th><th>Fix</th></tr></thead>
+    <tbody>
+      <tr><td><code>unknown target triple</code></td><td>Pass <code>--target=aarch64-linux-android24</code> or <code>x86_64-linux-android24</code>.</td></tr>
+      <tr><td>Missing C/C++ headers or libraries</td><td>Pass <code>--sysroot</code>: <code>$PREFIX</code> for Termux, the NDK <code>sysroot</code> for NDK builds.</td></tr>
+      <tr><td>NDK wrapper still runs the old compiler</td><td>Confirm the replacement: <code>readlink -f "$(command -v aarch64-linux-android24-clang)"</code> must resolve to the new <code>clang-21</code>.</td></tr>
+      <tr><td><code>cannot execute binary file</code></td><td>Wrong architecture artifact. Check <code>uname -m</code> and download the matching tarball.</td></tr>
+    </tbody>
+  </table>
+</div>
+
+      <div class="page-nav">
+        <a href="./">← Overview</a>
+        <a class="next" href="usage.html">Usage →</a>
+      </div>
+    </article>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <div class="footer-grid">
+        <div class="footer-brand">
+          <a class="brand" href="./">
+            <span class="brand-mark">ot</span>
+            <span class="brand-name">ollvm-termux</span>
+          </a>
+          <p>Annotation-driven LLVM 21 obfuscator for Termux bionic, built into clang.</p>
+        </div>
+        <div class="footer-links">
+          <div>
+            <h4>Docs</h4>
+            <a href="installation.html">Installation</a>
+            <a href="usage.html">Usage</a>
+            <a href="passes.html">Passes</a>
+            <a href="build.html">Build</a>
+          </div>
+          <div>
+            <h4>Project</h4>
+            <a href="https://github.com/Anon4You/ollvm-termux">GitHub</a>
+            <a href="https://github.com/Anon4You/ollvm-termux/releases">Releases</a>
+            <a href="https://github.com/Anon4You/ollvm-termux/issues">Issues</a>
+            <a href="https://github.com/Anon4You/ollvm-termux/blob/main/LICENSE">License</a>
+          </div>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <span>© <span id="year">2026</span> Anon4You · Apache-2.0 WITH LLVM-exception</span>
+        <span>Passes from xollvm · bionic builds by llvm-custom</span>
+      </div>
+    </div>
+  </footer>
+
+  <script src="assets/app.js"></script>
+</body>
+</html>

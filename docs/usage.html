@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Usage — ollvm-termux</title>
+  <meta name="description" content="Enable and tune ollvm-termux with function annotations, clang flags, seeds, and recommended pass bundles.">
+
+  <link rel="canonical" href="https://anon4you.github.io/ollvm-termux/usage.html">
+  <meta name="theme-color" content="#f6f8fa">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="Usage — ollvm-termux">
+  <meta property="og:description" content="Enable and tune ollvm-termux with function annotations, clang flags, seeds, and recommended pass bundles.">
+  <meta property="og:url" content="https://anon4you.github.io/ollvm-termux/usage.html">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="./">
+        <span class="brand-mark">ot</span>
+        <span class="brand-name">ollvm-termux</span>
+      </a>
+      <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav">
+        <span aria-hidden="true"></span> menu
+      </button>
+      <nav class="site-nav" id="site-nav" aria-label="Primary">
+        <a href="./">Overview</a>
+        <a href="installation.html">Install</a>
+        <a href="usage.html" class="active" aria-current="page">Usage</a>
+        <a href="passes.html">Passes</a>
+        <a href="build.html">Build</a>
+        <a class="gh" href="https://github.com/Anon4You/ollvm-termux">GitHub ↗</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main" class="wrap docs-shell">
+    <aside class="sidebar">
+      <p class="sidebar-title">Documentation</p>
+      <nav aria-label="Documentation">
+        <a href="./">Overview</a>
+        <a href="installation.html">Installation</a>
+        <a href="usage.html" class="active" aria-current="page">Usage</a>
+        <a href="passes.html">Passes</a>
+        <a href="build.html">Build</a>
+      </nav>
+      <p class="sidebar-title">On this page</p>
+      <nav aria-label="On this page">
+        <a href="#annotate">Annotate</a>
+        <a href="#enable">Enable in clang</a>
+        <a href="#seeds">Seeds and verification</a>
+        <a href="#bundles">Recommended bundles</a>
+        <a href="#pitfalls">Pitfalls</a>
+      </nav>
+    </aside>
+
+    <article class="content">
+<p class="crumb">Docs / Usage</p>
+<h1>Usage</h1>
+<p class="lede">Obfuscation is opt-in per function. Annotate the functions you want to protect, then compile with one flag to run the pipeline in-process.</p>
+
+<h2 id="annotate">Annotate functions</h2>
+<p>In C, use a compiler attribute. The configuration is carried by <code>llvm.global_annotations</code>:</p>
+<pre><code>#define OBF(spec) __attribute__((annotate("obf: " spec)))
+
+OBF("mba(prob=70,maxDepth=3), bcf(prob=40,loop=1), flattening(minBlocks=3,maxBlocks=120)")
+int secret(int x) {
+    int a = x * 3 + 7;
+    for (int i = 0; i &lt; x; i++) a += (i ^ a);
+    return a;
+}</code></pre>
+<p>In C++ the standard attribute spelling works too:</p>
+<pre><code>[[clang::annotate("obf: mba(prob=60), bcf(prob=25)")]]
+int secret(int x);</code></pre>
+
+<h3>Grammar</h3>
+<pre><code>&lt;spec&gt;     := &lt;passSpec&gt; ("," &lt;passSpec&gt;)*
+&lt;passSpec&gt; := &lt;passName&gt; [ "(" &lt;params&gt; ")" ]
+&lt;params&gt;   := &lt;kv&gt; ("," &lt;kv&gt;)*
+&lt;kv&gt;       := &lt;key&gt; "=" &lt;value&gt;</code></pre>
+<ul>
+  <li>Pass names and aliases are case-insensitive. See <a href="passes.html">Passes</a>.</li>
+  <li>Keys use letters, digits and underscores; values can be unquoted or quoted.</li>
+  <li>Multiple <code>obf:</code> annotations on one function are merged: passes add up, later parameters win.</li>
+</ul>
+
+<h2 id="enable">Enable in clang</h2>
+<p>The extension point is off by default. Turn it on per compile with <code>-mllvm -enable-obfuscation</code>:</p>
+<pre><code># Drop-in NDK install:
+aarch64-linux-android24-clang -O2 -mllvm -enable-obfuscation -c ann.c
+
+# Standalone install / NDK sysroot:
+clang --target=aarch64-linux-android24 \
+      --sysroot="$PREFIX/opt/android-ndk/toolchains/llvm/prebuilt/linux-arm64/sysroot" \
+      -O2 -mllvm -enable-obfuscation -c ann.c</code></pre>
+<p>Only annotated functions are transformed. To override annotations for <em>every</em> defined function, pass a spec to <code>-obf-all</code>:</p>
+<pre><code>-mllvm -obf-all="mba(prob=50), bcf(prob=30), split(num=4)"</code></pre>
+<div class="callout">
+  <span class="label">One pass</span>
+  <p>Do not also run a separate <code>opt -passes=obfuscation</code> step on the same IR. The compile-time extension already ran the module pass; running it twice transforms the code twice.</p>
+</div>
+
+<h2 id="seeds">Seeds and verification</h2>
+<p>Obfuscation is randomized. Fix a seed while developing so results are reproducible, and ask LLVM to verify the IR while iterating:</p>
+<pre><code>clang -O2 \
+  -mllvm -enable-obfuscation \
+  -mllvm -obf-seed=1 \
+  -mllvm -obf-deterministic \
+  -mllvm -obf-verify \
+  -c ann.c</code></pre>
+<div class="table-wrap">
+  <table>
+    <thead><tr><th>Flag</th><th>Default</th><th>Purpose</th></tr></thead>
+    <tbody>
+      <tr><td><code>-obf-seed=&lt;N&gt;</code></td><td>0</td><td>Base seed; non-zero makes runs reproducible.</td></tr>
+      <tr><td><code>-obf-deterministic</code></td><td>off</td><td>Derive the module seed from the module identity instead of OS entropy.</td></tr>
+      <tr><td><code>-obf-verify</code></td><td>off</td><td>Verify IR before and after each stage.</td></tr>
+      <tr><td><code>-obf-shield-auto</code></td><td>off</td><td>Add <code>shield</code> defaults to functions that already use another pass.</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<h2 id="bundles">Recommended bundles</h2>
+<p>Start light, measure, then increase. These are sane starting points; the full parameter reference is in <a href="https://github.com/Anon4You/ollvm-termux/blob/main/docs/USER.md">docs/USER.md</a>.</p>
+
+<h3>Light — low overhead</h3>
+<pre><code>__attribute__((annotate("obf: mba(prob=40,maxSites=60), substitution(loop=1), sdiff(prob=25,maxSites=40), split(num=4)")))</code></pre>
+
+<h3>Medium — balanced</h3>
+<pre><code>__attribute__((annotate("obf: mba(prob=70,maxSites=120,maxDepth=3), substitution(loop=2), vcall(prob=25,indexStrength=2), split(num=6), bcf(prob=25,loop=1,maxBlocks=4000)")))</code></pre>
+
+<h3>Heavy — structural</h3>
+<pre><code>__attribute__((annotate("obf: mba(prob=70), substitution(loop=2), split(num=6), bcf(prob=25), flattening(minBlocks=3,maxBlocks=160,fakeTransitions=1,fakeCases=2), shield(maxSites=300), adec(prob=60,strength=2,maxSites=50)")))</code></pre>
+
+<h3>Maximum — full virtualisation</h3>
+<pre><code>// Pre-obfuscate, then virtualise the result.
+__attribute__((annotate("obf: mba(prob=70), bcf(prob=30), vm(hardened=1,regEncrypt=1)")))</code></pre>
+
+<h2 id="pitfalls">Pitfalls</h2>
+<ul>
+  <li><strong><code>vm</code> and <code>flattening</code> conflict</strong> on the same function. Use one or the other.</li>
+  <li><strong>CFG passes grow IR and binary size.</strong> Use the budget knobs and start with low probabilities.</li>
+  <li><strong><code>vm</code> is the heaviest pass.</strong> Reserve it for the most sensitive functions; see the <a href="https://github.com/Anon4You/ollvm-termux/blob/main/docs/VM.md">VM guide</a>.</li>
+  <li><strong>String encryption and some VM modes auto-link an AES runtime</strong> (<code>__obf_aes_ctr_decrypt</code>). You never list it in <code>obf:</code> specs.</li>
+  <li><strong>Debug builds:</strong> inspect generated code and reports in a separate build before shipping.</li>
+</ul>
+
+      <div class="page-nav">
+        <a href="installation.html">← Installation</a>
+        <a class="next" href="passes.html">Passes →</a>
+      </div>
+    </article>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <div class="footer-grid">
+        <div class="footer-brand">
+          <a class="brand" href="./">
+            <span class="brand-mark">ot</span>
+            <span class="brand-name">ollvm-termux</span>
+          </a>
+          <p>Annotation-driven LLVM 21 obfuscator for Termux bionic, built into clang.</p>
+        </div>
+        <div class="footer-links">
+          <div>
+            <h4>Docs</h4>
+            <a href="installation.html">Installation</a>
+            <a href="usage.html">Usage</a>
+            <a href="passes.html">Passes</a>
+            <a href="build.html">Build</a>
+          </div>
+          <div>
+            <h4>Project</h4>
+            <a href="https://github.com/Anon4You/ollvm-termux">GitHub</a>
+            <a href="https://github.com/Anon4You/ollvm-termux/releases">Releases</a>
+            <a href="https://github.com/Anon4You/ollvm-termux/issues">Issues</a>
+            <a href="https://github.com/Anon4You/ollvm-termux/blob/main/LICENSE">License</a>
+          </div>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <span>© <span id="year">2026</span> Anon4You · Apache-2.0 WITH LLVM-exception</span>
+        <span>Passes from xollvm · bionic builds by llvm-custom</span>
+      </div>
+    </div>
+  </footer>
+
+  <script src="assets/app.js"></script>
+</body>
+</html>
