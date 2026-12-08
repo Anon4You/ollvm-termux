@@ -142,9 +142,17 @@ endif()
 # Target
 # ---------------------------------------------------------------------------
 # ObfuscationConfig.cpp uses C++ exceptions (try/throw/catch, contained within
-# that TU). LLVM builds -fno-exceptions by default (MSVC tolerates, clang/gcc
-# reject); opt this module into EH. AddLLVM applies the right per-compiler flag.
-set(LLVM_REQUIRES_EH ON)
+# that TU). LLVM builds -fno-exceptions by default, so opt this one source into
+# EH. Do NOT use LLVM_REQUIRES_EH: AddLLVM then force-enables RTTI for the whole
+# target, and our objects reference typeinfo that a -fno-rtti LLVM (the normal
+# LLVM_ENABLE_RTTI=OFF build) never emits, breaking clang/lld links.
+if(MSVC)
+  set_source_files_properties(ObfuscationConfig.cpp PROPERTIES
+    COMPILE_OPTIONS "/EHsc;/GR")
+else()
+  set_source_files_properties(ObfuscationConfig.cpp PROPERTIES
+    COMPILE_OPTIONS "-fexceptions")
+endif()
 
 # Directory-scope includes: the module's own headers (include/llvm/Transforms/
 # Obfuscator/** — prefix preserved) and the generated AES bitcode header. Set
