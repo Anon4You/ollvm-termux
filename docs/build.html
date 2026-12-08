@@ -79,7 +79,7 @@
   <li><code>aarch64-linux-android</code></li>
   <li><code>x86_64-linux-android</code></li>
 </ul>
-<p>Only <code>PROJECTS=clang</code> is built. The passes are registered with:</p>
+<p>The default llvm-custom project set (<code>bolt</code>, <code>clang</code>, <code>clang-tools-extra</code>, <code>lld</code>, <code>polly</code>) is built, since the script requires every NDK tool to be reproduced. The passes are registered with:</p>
 <pre><code>-DLLVM_EXTERNAL_PROJECTS=Obfuscator
 -DLLVM_EXTERNAL_OBFUSCATOR_SOURCE_DIR=/work
 -DLLVM_OBFUSCATOR_LINK_INTO_TOOLS=ON
@@ -111,7 +111,7 @@ cmake --build build --target install-distribution</code></pre>
   -v "$PWD:/work" -w /work/llvm-custom --user "$(id -u):$(id -g)" \
   -e HOME=/work -e PLATFORM=bionic \
   -e TARGET=aarch64-linux-android \
-  -e NDK_VERSION=30 -e PROJECTS=clang -e ROOTDIR=/work \
+  -e NDK_VERSION=30 -e ROOTDIR=/work \
   -e ENABLE_PGO=0 -e ENABLE_MLGO=0 -e LLVM_LTO=Thin \
   -e EXTRA_CMAKE_FLAGS="-DLLVM_EXTERNAL_PROJECTS=Obfuscator \
     -DLLVM_EXTERNAL_OBFUSCATOR_SOURCE_DIR=/work \
@@ -125,7 +125,7 @@ cmake --build build --target install-distribution</code></pre>
 </div>
 
 <h2>Not shipped</h2>
-<p>The release is clang-only. <code>opt</code> is not built, matching the llvm-custom NDK toolchain. The passes run inside clang through the extension point.</p>
+<p>The distribution targets the NDK tool set; <code>opt</code> is not included, matching llvm-custom. The passes run inside clang through the extension point.</p>
 
 <h2>Credits</h2>
 <ul>

@@ -136,8 +136,9 @@ Releases are built manually with a `workflow_dispatch` run of
 llvm-custom bionic workflow (`version`, `revision`, PGO/MLGO/LTO inputs):
 
 1. Clone pinned `HomuHomu833/llvm-custom` (build recipes + Docker image).
-2. Run its bionic build in Docker with `PROJECTS=clang`,
-   `NDK_VERSION=30`, LTO on, PGO/MLGO off, and:
+2. Run its bionic build in Docker with llvm-custom's default project set
+   (`bolt;clang;clang-tools-extra;lld;polly`), `NDK_VERSION=30`, LTO on,
+   PGO/MLGO off, and:
 
    ```
    -DLLVM_EXTERNAL_PROJECTS=Obfuscator

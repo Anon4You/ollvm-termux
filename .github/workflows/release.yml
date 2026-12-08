@@ -121,7 +121,6 @@ jobs:
             -e TARGET="${TARGET}" \
             -e NDK_VERSION='${{ inputs.version }}' \
             -e NDK_REVISION='${{ inputs.revision }}' \
-            -e PROJECTS=clang \
             -e ROOTDIR=/work \
             -e LLVM_BUILD_ID="${GITHUB_RUN_ID}" \
             -e ENABLE_PGO='${{ inputs.pgo && 1 || 0 }}' \
